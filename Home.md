@@ -224,3 +224,61 @@ If transmit CTCSS is not desired, **DO NOT specify ANY** of the `txctcss` ,`txct
 ## Port Forwarding
 
 Since token-based authentication and identification is utilized, having the UDP port open to the public should not be a significant security risk. There **must** be a VOTER board on the **same physical LAN (ie switch)** (very low latency) as the Asterisk server implementing the “master site”, which acts as the Master Timing source. This allows `chan_voter` to have a consistent, reliable, accurate timing source with which the timing information from all other inbound packets are compared and appropriately processed, and from which to generate accurate timing information for time-consistent transmission purposes.
+
+
+# Voting Selection Algorithm and Associated Parameters
+
+Voting selection (the choice of client from which to take the audio stream) is based upon the RSSI (relative signal strength/quality) value associated with each particular client's received signal.
+
+The parameters associated with voting selection are the `thresholds` and `linger` parameters specified for each VOTER instance.
+
+If neither of these parameters are specified, the voting selection algorithm will default to choosing the client with the highest RSSI number (_and the last-most one listed in the voter.conf file_, if a tie exists) each and every received audio frame (every 20 milliseconds). 
+
+Although this is a functional option, this is probably **NOT** what you really want. Doing so will cause the received signal to have an audible “squelch-tail” at the end of a transmission if there is a receiver receiving the signal strongly in addition to a receiver receiving the signal at a low, noisy level. 
+
+This, however might be appropriate in very rare instances where receivers are placed in locations that require very agile following of the strongest signal. It is very unlikely, however, that this is the case.
+
+It is far more likely that it is appropriate to set up a set of “thresholds” and optionally a “linger” time that is different then the default (which is 6 frame periods of 20 milliseconds).
+
+The `linger` parameter allows specification of a default `linger` value (**in multiples of 20 millisecond frames**) of other then the system default value (6).
+
+The `thresholds` parameter is a comma-separated list of RSSI threshold values each specified as follows:
+
+`MIN_RSSI[=REASSESS_FRAMES[:LINGER_FRAMES]]`
+
+* MIN_RSSI is the minimum RSSI value for this threshold (1-255)
+* REASSESS_FRAMES is the number of 20ms frames for the client to remain selected at this threshold level before being re-assessed (may be specified as 0, meaning “re-assess at next frame”)
+* LINGER_FRAMES is the number of 20ms frames for the client to remain selected after no longer being at this threshold (or any other) (may be specified as 0, meaning “do not linger”)
+
+If `MIN_RSSI` is specified without the other values, its `REASSESS_FRAMES` is considered to be infinite (it will not get re-assessed if its RSSI value remains at this threshold), and `LINGER_FRAMES` will be its default value (6).
+
+If `MIN_RSSI` and `REASSESS_FRAMES` are specified, `LINGER_FRAMES` will be at its default value(6).
+
+A specification for `REASSESS_FRAMES` **must** be present if there is a specification for `LINGER_FRAMES`.
+
+For example:
+
+`thresholds = 255,110=5`
+
+Meaning:
+
+_If the RSSI level is 255, stay selected on that client as long as it still has an RSSI of 255, else if the RSSI level is at least 110, stay selected there for no more then 5 frames. If the RSSI drops below 110, re-assess every frame (since no value below 110 was specified)._
+
+Also, since there were threshold values specified and the `linger` value remained default, any client that meets any specified threshold, stays selected for 6 frames when no clients meet any thresholds any longer.
+
+If, instead the example was:
+
+`thresholds = 255,110=5:10`
+
+Then:
+
+_The same would be true except that if a client meets the “110” threshold (and not the “255” threshold), and then no more clients meet any more thresholds, the client that met the “110” threshold would stay selected for 10 frames rather then the default 6._
+
+This whole methodology is rather strange, but it seems to be appropriate and effective. In the future, it may be improved or modified in some way, but for now it is more than sufficient.
+
+
+# Summary
+
+This technology/project is a great asset to the two-way radio community in general, particularly Amateur Radio and other pubic-service related radio services, allowing inexpensive, general, and open access to what previously would have been impossible or otherwise unattainable. 
+
+Systems of this type can greatly improve ability to provide efficient and reliable communications, not to mention promoting usage of frequencies and modes that otherwise may have been underutilized or ignored.
